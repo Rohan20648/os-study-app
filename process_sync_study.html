@@ -1,0 +1,1356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Process Synchronization — OS Mid Sem</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Syne:wght@400;600;700;800&display=swap');
+
+  :root {
+    --bg: #0a0a0f;
+    --surface: #12121a;
+    --card: #1a1a26;
+    --border: #2a2a3d;
+    --accent: #7c6fff;
+    --accent2: #ff6b6b;
+    --accent3: #4ecdc4;
+    --accent4: #ffd93d;
+    --text: #e8e8f0;
+    --muted: #7a7a9a;
+    --code-bg: #0d0d18;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Syne', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+
+  /* HEADER */
+  .header {
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+    padding: 32px 24px 24px;
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  .header-top {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+
+  .badge {
+    background: var(--accent);
+    color: white;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 20px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+  }
+
+  .badge.danger { background: var(--accent2); }
+  .badge.teal { background: var(--accent3); color: #000; }
+  .badge.yellow { background: var(--accent4); color: #000; }
+
+  h1 {
+    font-size: clamp(20px, 4vw, 28px);
+    font-weight: 800;
+    background: linear-gradient(90deg, #7c6fff, #4ecdc4);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .subtitle { color: var(--muted); font-size: 13px; margin-top: 2px; }
+
+  /* NAV TABS */
+  .tabs {
+    display: flex;
+    gap: 4px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    scrollbar-width: none;
+  }
+  .tabs::-webkit-scrollbar { display: none; }
+
+  .tab {
+    padding: 8px 16px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--muted);
+    font-family: 'Syne', sans-serif;
+    transition: all 0.2s;
+    letter-spacing: 0.5px;
+  }
+  .tab:hover { background: var(--card); color: var(--text); }
+  .tab.active {
+    background: var(--accent);
+    color: white;
+    border-color: var(--accent);
+  }
+
+  /* MAIN CONTENT */
+  .main { padding: 24px; max-width: 900px; margin: 0 auto; }
+
+  .section { display: none; }
+  .section.active { display: block; }
+
+  /* TOPIC CARDS */
+  .topic-grid {
+    display: grid;
+    gap: 16px;
+  }
+
+  .topic-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+    transition: border-color 0.2s;
+  }
+  .topic-card:hover { border-color: var(--accent); }
+
+  .topic-header {
+    padding: 18px 20px;
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    user-select: none;
+  }
+
+  .topic-title {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .topic-num {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background: var(--accent);
+    color: white;
+    font-size: 13px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .topic-name { font-size: 15px; font-weight: 700; }
+  .topic-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  .chevron {
+    color: var(--muted);
+    font-size: 18px;
+    transition: transform 0.3s;
+  }
+  .topic-card.open .chevron { transform: rotate(180deg); }
+
+  .topic-body {
+    display: none;
+    border-top: 1px solid var(--border);
+  }
+  .topic-card.open .topic-body { display: block; }
+
+  /* CONTENT BLOCKS */
+  .block {
+    padding: 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  .block:last-child { border-bottom: none; }
+
+  .block-label {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .block-label.theory { color: var(--accent3); }
+  .block-label.code { color: var(--accent4); }
+  .block-label.summary { color: var(--accent); }
+
+  .block-label::before {
+    content: '';
+    width: 3px;
+    height: 14px;
+    border-radius: 2px;
+    background: currentColor;
+  }
+
+  .theory-text {
+    font-size: 14px;
+    line-height: 1.8;
+    color: #c8c8e0;
+  }
+
+  .theory-text strong { color: var(--accent); font-weight: 700; }
+  .theory-text .highlight { color: var(--accent2); font-weight: 600; }
+  .theory-text .green { color: var(--accent3); font-weight: 600; }
+  .theory-text .yellow { color: var(--accent4); font-weight: 600; }
+
+  /* CONDITIONS BOX */
+  .conditions {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 10px;
+    margin-top: 12px;
+  }
+
+  .condition-box {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+  }
+
+  .condition-box .c-num {
+    font-size: 20px;
+    font-weight: 800;
+    color: var(--accent);
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .condition-box .c-name {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text);
+    margin: 4px 0;
+  }
+  .condition-box .c-desc { font-size: 12px; color: var(--muted); line-height: 1.5; }
+
+  /* CODE BLOCKS */
+  .code-wrap {
+    background: var(--code-bg);
+    border: 1px solid #2a2a3d;
+    border-radius: 10px;
+    overflow: hidden;
+  }
+
+  .code-title-bar {
+    background: #1e1e2e;
+    padding: 8px 14px;
+    font-size: 11px;
+    color: var(--muted);
+    font-family: 'JetBrains Mono', monospace;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+
+  .dot { width: 8px; height: 8px; border-radius: 50%; }
+  .dot.r { background: #ff5f57; }
+  .dot.y { background: #ffbd2e; }
+  .dot.g { background: #28c840; }
+
+  pre {
+    padding: 16px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    line-height: 1.7;
+    color: #cdd6f4;
+    overflow-x: auto;
+    white-space: pre;
+  }
+
+  .kw { color: #cba6f7; }   /* keyword */
+  .fn { color: #89b4fa; }   /* function */
+  .cm { color: #585b70; font-style: italic; }  /* comment */
+  .st { color: #a6e3a1; }   /* string/variable */
+  .nm { color: #fab387; }   /* number */
+  .op { color: #f38ba8; }   /* operator */
+
+  /* ANNOTATION */
+  .annotation {
+    margin-top: 12px;
+    padding: 12px 14px;
+    background: rgba(124, 111, 255, 0.08);
+    border-left: 3px solid var(--accent);
+    border-radius: 0 8px 8px 0;
+    font-size: 13px;
+    color: #c0b8ff;
+    line-height: 1.6;
+  }
+  .annotation strong { color: var(--accent); }
+
+  /* SUMMARY PILLS */
+  .summary-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+  }
+
+  .pill {
+    padding: 6px 14px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+    border: 1px solid;
+  }
+  .pill.green { background: rgba(78,205,196,0.1); border-color: var(--accent3); color: var(--accent3); }
+  .pill.red { background: rgba(255,107,107,0.1); border-color: var(--accent2); color: var(--accent2); }
+  .pill.purple { background: rgba(124,111,255,0.1); border-color: var(--accent); color: var(--accent); }
+  .pill.yellow { background: rgba(255,217,61,0.1); border-color: var(--accent4); color: var(--accent4); }
+
+  /* QUESTION SECTION */
+  .q-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    margin-bottom: 20px;
+    overflow: hidden;
+  }
+
+  .q-header {
+    padding: 18px 20px;
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+  }
+
+  .q-badge {
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .q-badge.solved { background: rgba(78,205,196,0.2); color: var(--accent3); border: 1px solid var(--accent3); }
+  .q-badge.practice { background: rgba(255,107,107,0.2); color: var(--accent2); border: 1px solid var(--accent2); }
+
+  .q-text { font-size: 14px; line-height: 1.7; color: var(--text); }
+
+  .reveal-btn {
+    margin: 0 20px 20px;
+    padding: 10px 20px;
+    background: transparent;
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    border-radius: 8px;
+    font-family: 'Syne', sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    letter-spacing: 1px;
+    transition: all 0.2s;
+  }
+  .reveal-btn:hover { background: var(--accent); color: white; }
+
+  .answer-block {
+    display: none;
+    border-top: 1px solid var(--border);
+    padding: 20px;
+    background: rgba(10,10,15,0.5);
+  }
+  .answer-block.visible { display: block; }
+
+  .answer-label {
+    font-size: 10px;
+    font-weight: 800;
+    color: var(--accent3);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+
+  /* QUICK REF */
+  .ref-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 12px;
+  }
+
+  .ref-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+  }
+
+  .ref-title {
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+    color: var(--accent);
+  }
+
+  .ref-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 0;
+    border-bottom: 1px solid rgba(42,42,61,0.5);
+    font-size: 12px;
+  }
+  .ref-row:last-child { border-bottom: none; }
+  .ref-key { color: var(--muted); }
+  .ref-val { color: var(--text); font-weight: 600; }
+  .ref-val.yes { color: var(--accent3); }
+  .ref-val.no { color: var(--accent2); }
+
+  /* PROGRESS BAR */
+  .progress-wrap { margin-bottom: 20px; }
+  .progress-label { font-size: 11px; color: var(--muted); margin-bottom: 6px; display: flex; justify-content: space-between; }
+  .progress-bar { height: 4px; background: var(--border); border-radius: 4px; overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 4px; background: linear-gradient(90deg, var(--accent), var(--accent3)); transition: width 0.5s; }
+
+  /* SCROLL TO TOP */
+  .scroll-top {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    width: 40px;
+    height: 40px;
+    background: var(--accent);
+    border: none;
+    border-radius: 10px;
+    color: white;
+    font-size: 18px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 20px rgba(124,111,255,0.4);
+    transition: transform 0.2s;
+  }
+  .scroll-top:hover { transform: translateY(-2px); }
+
+  .divider { height: 1px; background: var(--border); margin: 8px 0; }
+
+  /* TABLE */
+  .comp-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 12px; }
+  .comp-table th {
+    background: var(--code-bg);
+    padding: 10px 12px;
+    text-align: left;
+    color: var(--accent);
+    font-weight: 700;
+    font-size: 11px;
+    letter-spacing: 0.5px;
+    border-bottom: 1px solid var(--border);
+  }
+  .comp-table td {
+    padding: 9px 12px;
+    border-bottom: 1px solid rgba(42,42,61,0.4);
+    color: #c8c8e0;
+    vertical-align: top;
+  }
+  .comp-table tr:hover td { background: rgba(124,111,255,0.04); }
+
+  @media (max-width: 600px) {
+    .main { padding: 16px; }
+    .header { padding: 20px 16px 16px; }
+    pre { font-size: 11px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-top">
+    <div>
+      <h1>Process Synchronization</h1>
+      <div class="subtitle">OS Mid Sem Prep · BTech 2nd Year · 4th Sem</div>
+    </div>
+  </div>
+  <div class="tabs">
+    <button class="tab active" onclick="showSection('topics')">📚 Topics</button>
+    <button class="tab" onclick="showSection('questions')">🧠 Questions</button>
+    <button class="tab" onclick="showSection('quickref')">⚡ Quick Ref</button>
+  </div>
+</div>
+
+<div class="main">
+
+  <!-- ======= TOPICS SECTION ======= -->
+  <div class="section active" id="topics">
+
+    <div class="topic-grid">
+
+      <!-- TOPIC 1: Race Conditions -->
+      <div class="topic-card" id="t1">
+        <div class="topic-header" onclick="toggleTopic('t1')">
+          <div class="topic-title">
+            <div class="topic-num" style="background:#ff6b6b">1</div>
+            <div>
+              <div class="topic-name">Race Conditions & The Problem</div>
+              <div class="topic-sub">Why synchronization is needed</div>
+            </div>
+          </div>
+          <div class="chevron">▼</div>
+        </div>
+        <div class="topic-body">
+          <div class="block">
+            <div class="block-label theory">Theory</div>
+            <div class="theory-text">
+              When two processes share a variable and run concurrently, a <strong>context switch</strong> can happen <em>in the middle</em> of an operation like <code>counter++</code>. At machine level, <code>counter++</code> is actually <span class="highlight">3 instructions</span>: load → add → store. If a context switch happens between any of these, both processes read the same old value and write incorrect results.<br><br>
+              A <strong>Race Condition</strong> = outcome depends on the order (timing) of execution. Result is unpredictable. This happens on <span class="green">single-core</span> (via context switches) AND <span class="green">multi-core</span> (via true parallelism).<br><br>
+              Example: <code>counter = 5</code>, P0 does <code>counter++</code>, P1 does <code>counter--</code>. Expected = 5, but you can get <span class="highlight">4, 5, or 6</span> depending on interleaving.
+            </div>
+          </div>
+          <div class="block">
+            <div class="block-label code">How counter++ breaks down</div>
+            <div class="code-wrap">
+              <div class="code-title-bar"><div class="dot r"></div><div class="dot y"></div><div class="dot g"></div> race_condition.c</div>
+<pre><span class="cm">// counter++ in machine instructions:</span>
+R1 = counter      <span class="cm">// step 1: load</span>
+R1 = R1 + 1       <span class="cm">// step 2: add</span>
+counter = R1      <span class="cm">// step 3: store</span>
+
+<span class="cm">// Bad interleaving — counter starts at 5</span>
+P0: R1 = counter   <span class="cm">// R1 = 5</span>
+    <span class="cm">// ← context switch HERE</span>
+P1: R2 = counter   <span class="cm">// R2 = 5</span>
+P1: R2 = R2 - 1    <span class="cm">// R2 = 4</span>
+P1: counter = R2   <span class="cm">// counter = 4</span>
+    <span class="cm">// ← context switch back</span>
+P0: R1 = R1 + 1    <span class="cm">// R1 = 6</span>
+P0: counter = R1   <span class="cm">// counter = 6 ← WRONG!</span></pre>
+            </div>
+            <div class="annotation"><strong>Key insight:</strong> The problem is not the logic, it's that high-level operations are NOT atomic at machine level. One "line of code" = multiple instructions = multiple points where context switch can happen.</div>
+          </div>
+          <div class="block">
+            <div class="block-label summary">Summary</div>
+            <div class="summary-grid">
+              <span class="pill red">Race = unpredictable result</span>
+              <span class="pill purple">counter++ = 3 machine ops</span>
+              <span class="pill green">Fix = Synchronization</span>
+              <span class="pill yellow">Affects single & multi core</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TOPIC 2: Critical Section -->
+      <div class="topic-card" id="t2">
+        <div class="topic-header" onclick="toggleTopic('t2')">
+          <div class="topic-title">
+            <div class="topic-num" style="background:#7c6fff">2</div>
+            <div>
+              <div class="topic-name">Critical Section Problem</div>
+              <div class="topic-sub">3 requirements: Mutual Exclusion, Progress, Bounded Waiting</div>
+            </div>
+          </div>
+          <div class="chevron">▼</div>
+        </div>
+        <div class="topic-body">
+          <div class="block">
+            <div class="block-label theory">Theory</div>
+            <div class="theory-text">
+              A <strong>Critical Section</strong> is the part of code where a process accesses shared resources (variables, files, tables). The rule: <span class="highlight">only ONE process at a time</span> can be in its critical section.<br><br>
+              Every process has this structure: <strong>Entry Section → Critical Section → Exit Section → Remainder Section</strong><br><br>
+              Any solution to the critical section problem MUST satisfy all 3 conditions:
+            </div>
+            <div class="conditions">
+              <div class="condition-box">
+                <div class="c-num">1</div>
+                <div class="c-name">Mutual Exclusion</div>
+                <div class="c-desc">If Pi is in critical section, NO other process can be in theirs. Only one at a time.</div>
+              </div>
+              <div class="condition-box">
+                <div class="c-num">2</div>
+                <div class="c-name">Progress</div>
+                <div class="c-desc">If no one is in CS and someone wants in, the decision on who enters CANNOT be postponed forever.</div>
+              </div>
+              <div class="condition-box">
+                <div class="c-num">3</div>
+                <div class="c-name">Bounded Waiting</div>
+                <div class="c-desc">After a process requests entry, there's a LIMIT on how many times others can enter before it does.</div>
+              </div>
+            </div>
+          </div>
+          <div class="block">
+            <div class="block-label code">Structure of every process</div>
+            <div class="code-wrap">
+              <div class="code-title-bar"><div class="dot r"></div><div class="dot y"></div><div class="dot g"></div> cs_structure.c</div>
+<pre><span class="kw">do</span> {
+    <span class="cm">/* ---- ENTRY SECTION ---- */</span>
+    <span class="cm">// Ask permission to enter</span>
+
+    <span class="st">/* critical section */</span>
+    <span class="cm">// Access shared data here</span>
+
+    <span class="cm">/* ---- EXIT SECTION ---- */</span>
+    <span class="cm">// Signal that you're done</span>
+
+    <span class="cm">/* remainder section */</span>
+    <span class="cm">// Everything else</span>
+
+} <span class="kw">while</span> (<span class="kw">true</span>);</pre>
+            </div>
+          </div>
+          <div class="block">
+            <div class="block-label summary">Summary</div>
+            <div class="summary-grid">
+              <span class="pill purple">ME = only 1 in CS</span>
+              <span class="pill green">Progress = no unnecessary wait</span>
+              <span class="pill yellow">BW = no starvation</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TOPIC 3: Dekker & Peterson -->
+      <div class="topic-card" id="t3">
+        <div class="topic-header" onclick="toggleTopic('t3')">
+          <div class="topic-title">
+            <div class="topic-num" style="background:#4ecdc4; color:#000">3</div>
+            <div>
+              <div class="topic-name">Dekker's & Peterson's Algorithm</div>
+              <div class="topic-sub">Software solutions for 2 processes</div>
+            </div>
+          </div>
+          <div class="chevron">▼</div>
+        </div>
+        <div class="topic-body">
+          <div class="block">
+            <div class="block-label theory">Theory — Why 4 Versions of Dekker?</div>
+            <div class="theory-text">
+              Dekker's algorithm was developed iteratively. Each version fixed a problem from the previous one:<br><br>
+              <strong>V1 (turn variable):</strong> Uses a shared <code>turn</code> variable. Ensures ME but <span class="highlight">violates Progress</span> — if P0 doesn't want to enter, P1 still has to wait for its turn.<br><br>
+              <strong>V2 (flag, check before set):</strong> Each process checks other's flag before entering. <span class="highlight">Violates ME</span> — both can enter if neither has set their flag yet.<br><br>
+              <strong>V3 (flag, set before check):</strong> Set your flag first, then check. <span class="highlight">Causes deadlock</span> — both set flags simultaneously and both wait forever.<br><br>
+              <strong>V4 (flag + backoff):</strong> If conflict, temporarily lower your flag and wait. Still can <span class="highlight">livelock</span> (both keep backing off in sync).<br><br>
+              <strong>Final Dekker:</strong> Combines flag + turn. If both want in, the <code>turn</code> variable decides who goes first. <span class="green">Satisfies all 3 conditions.</span><br><br>
+              <strong>Peterson's Solution</strong> is a simpler, cleaner version of the same idea — also uses flag + turn and satisfies all 3 conditions.
+            </div>
+          </div>
+          <div class="block">
+            <div class="block-label code">Peterson's Solution — The Cleanest 2-Process Fix</div>
+            <div class="code-wrap">
+              <div class="code-title-bar"><div class="dot r"></div><div class="dot y"></div><div class="dot g"></div> peterson.c</div>
+<pre><span class="cm">// Shared variables</span>
+<span class="kw">int</span> turn;
+<span class="kw">boolean</span> flag[<span class="nm">2</span>] = {<span class="kw">false</span>, <span class="kw">false</span>};
+
+<span class="cm">// Process Pi (where j = other process)</span>
+<span class="kw">do</span> {
+    flag[i] = <span class="kw">true</span>;   <span class="cm">// "I want to enter"</span>
+    turn = j;           <span class="cm">// "But you go first if you want"</span>
+
+    <span class="cm">// Wait if: j wants in AND it's j's turn</span>
+    <span class="kw">while</span> (flag[j] && turn == j);
+
+    <span class="st">/* CRITICAL SECTION */</span>
+
+    flag[i] = <span class="kw">false</span>;  <span class="cm">// "I'm done"</span>
+    <span class="cm">/* remainder section */</span>
+} <span class="kw">while</span> (<span class="kw">true</span>);</pre>
+            </div>
+            <div class="annotation">
+              <strong>Why it works:</strong><br>
+              • <strong>ME:</strong> Both can't be past the while loop — if both set flag=true, one sets turn=0 and one sets turn=1. Whoever wrote turn LAST gets blocked.<br>
+              • <strong>Progress:</strong> If only one wants in, flag[j]=false so while loop exits immediately.<br>
+              • <strong>BW:</strong> A process waits at most 1 turn before entering.
+            </div>
+          </div>
+          <div class="block">
+            <div class="block-label summary">Summary</div>
+            <div class="summary-grid">
+              <span class="pill red">V1: violates Progress</span>
+              <span class="pill red">V2: violates ME</span>
+              <span class="pill red">V3: Deadlock</span>
+              <span class="pill red">V4: Livelock</span>
+              <span class="pill green">Final Dekker: ✓ All 3</span>
+              <span class="pill green">Peterson: ✓ All 3, Simpler</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TOPIC 4: Hardware Solutions -->
+      <div class="topic-card" id="t4">
+        <div class="topic-header" onclick="toggleTopic('t4')">
+          <div class="topic-title">
+            <div class="topic-num" style="background:#ffd93d; color:#000">4</div>
+            <div>
+              <div class="topic-name">Hardware Solutions</div>
+              <div class="topic-sub">Interrupts, test_and_set, compare_and_swap</div>
+            </div>
+          </div>
+          <div class="chevron">▼</div>
+        </div>
+        <div class="topic-body">
+          <div class="block">
+            <div class="block-label theory">Theory</div>
+            <div class="theory-text">
+              Software solutions are complex and error-prone. Hardware provides <strong>atomic instructions</strong> — operations that cannot be interrupted mid-execution. Even if multiple CPUs try simultaneously, hardware guarantees only one completes at a time.<br><br>
+              <strong>Disabling Interrupts:</strong> Simple — no interrupt = no context switch = no race. But requires kernel privilege, and <span class="highlight">doesn't work on multi-core</span> (other CPUs still run).<br><br>
+              <strong>The naive lock problem:</strong> <code>while(lock!=0); lock=1;</code> looks right but fails — two processes can BOTH pass the while loop before either sets lock=1. We need check AND set to be ONE atomic operation.<br><br>
+              <strong>test_and_set:</strong> Atomically reads a value and sets it to 1. Returns old value. First caller gets 0 (enters CS). All others get 1 (spin).<br><br>
+              <strong>compare_and_swap (CAS):</strong> Atomically: if value == expected, set it to new_value. Returns old value. More flexible than test_and_set.<br><br>
+              <span class="highlight">Problem with both:</span> They give Mutual Exclusion but do NOT guarantee Bounded Waiting — a process could spin forever if unlucky.
+            </div>
+          </div>
+          <div class="block">
+            <div class="block-label code">test_and_set & compare_and_swap</div>
+            <div class="code-wrap">
+              <div class="code-title-bar"><div class="dot r"></div><div class="dot y"></div><div class="dot g"></div> hardware_sync.c</div>
+<pre><span class="cm">// ---- test_and_set ----</span>
+<span class="cm">// (entire function is ONE atomic instruction)</span>
+<span class="kw">boolean</span> <span class="fn">test_and_set</span>(<span class="kw">boolean</span> *target) {
+    <span class="kw">boolean</span> rv = *target;   <span class="cm">// save old value</span>
+    *target = <span class="kw">true</span>;        <span class="cm">// set to true</span>
+    <span class="kw">return</span> rv;              <span class="cm">// return old value</span>
+}
+
+<span class="cm">// Usage:</span>
+<span class="kw">while</span>(<span class="nm">1</span>) {
+    <span class="kw">while</span>(<span class="fn">test_and_set</span>(&lock) == <span class="nm">1</span>); <span class="cm">// spin</span>
+    <span class="cm">/* critical section */</span>
+    lock = <span class="nm">0</span>;  <span class="cm">// release</span>
+}
+
+<span class="cm">// ---- compare_and_swap ----</span>
+<span class="kw">int</span> <span class="fn">compare_and_swap</span>(<span class="kw">int</span> *value, <span class="kw">int</span> expected, <span class="kw">int</span> new_val) {
+    <span class="kw">int</span> temp = *value;
+    <span class="kw">if</span> (*value == expected)
+        *value = new_val;  <span class="cm">// swap only if matches</span>
+    <span class="kw">return</span> temp;
+}
+
+<span class="cm">// Usage:</span>
+<span class="kw">do</span> {
+    <span class="kw">while</span>(<span class="fn">compare_and_swap</span>(&lock, <span class="nm">0</span>, <span class="nm">1</span>) != <span class="nm">0</span>); <span class="cm">// spin</span>
+    <span class="cm">/* critical section */</span>
+    lock = <span class="nm">0</span>;
+} <span class="kw">while</span>(<span class="kw">true</span>);</pre>
+            </div>
+            <div class="annotation">
+              <strong>Why test_and_set works:</strong> If lock=0, first caller gets 0 back (enters CS) and sets lock=1. Second caller gets 1 back (spins). When first sets lock=0, next one gets 0 and enters. Atomic = no gap between read and write.
+            </div>
+          </div>
+          <div class="block">
+            <div class="block-label summary">Summary</div>
+            <div class="summary-grid">
+              <span class="pill red">Disable interrupts: fails multicore</span>
+              <span class="pill purple">test_and_set: atomic read+write</span>
+              <span class="pill purple">CAS: conditional swap</span>
+              <span class="pill yellow">Both: ME ✓ | BW ✗</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TOPIC 5: Semaphores -->
+      <div class="topic-card" id="t5">
+        <div class="topic-header" onclick="toggleTopic('t5')">
+          <div class="topic-title">
+            <div class="topic-num" style="background:#a855f7">5</div>
+            <div>
+              <div class="topic-name">Semaphores</div>
+              <div class="topic-sub">wait/signal, counting vs binary, no busy wait</div>
+            </div>
+          </div>
+          <div class="chevron">▼</div>
+        </div>
+        <div class="topic-body">
+          <div class="block">
+            <div class="block-label theory">Theory</div>
+            <div class="theory-text">
+              A <strong>Semaphore</strong> is an integer variable S accessed only through two atomic operations: <code>wait()</code> and <code>signal()</code> (also called P and V).<br><br>
+              <strong>Counting Semaphore:</strong> Can be any integer. Used to control access to a resource with multiple instances. Initialize to the number of available resources.<br><br>
+              <strong>Binary Semaphore (Mutex):</strong> Only 0 or 1. Used for mutual exclusion — same as a mutex lock.<br><br>
+              <strong>The Busy Waiting Problem (Spinlock):</strong> Basic semaphore spins in a loop waiting. This <span class="highlight">wastes CPU cycles</span>. But spinlocks have ONE advantage — no context switch overhead, good for short waits.<br><br>
+              <strong>Semaphore with no busy wait:</strong> Instead of spinning, the process <strong>blocks itself</strong> — placed on a waiting queue. When another process signals, one blocked process is woken up (moved to ready queue).<br><br>
+              <strong>Negative semaphore value:</strong> In the no-busy-wait version, a negative value = number of processes waiting on that semaphore.
+            </div>
+          </div>
+          <div class="block">
+            <div class="block-label code">Semaphore — all versions</div>
+            <div class="code-wrap">
+              <div class="code-title-bar"><div class="dot r"></div><div class="dot y"></div><div class="dot g"></div> semaphore.c</div>
+<pre><span class="cm">// ---- Basic (busy wait) ----</span>
+<span class="fn">wait</span>(S) {
+    <span class="kw">while</span> (S <= <span class="nm">0</span>);  <span class="cm">// busy wait ← CPU wasted</span>
+    S--;
+}
+<span class="fn">signal</span>(S) { S++; }
+
+<span class="cm">// ---- No Busy Wait (block/wakeup) ----</span>
+<span class="kw">typedef struct</span> {
+    <span class="kw">int</span> value;
+    <span class="kw">struct</span> process *list;  <span class="cm">// waiting queue</span>
+} semaphore;
+
+<span class="fn">wait</span>(semaphore *S) {
+    S->value--;
+    <span class="kw">if</span> (S->value < <span class="nm">0</span>) {
+        add process to S->list;
+        <span class="fn">block</span>();     <span class="cm">// suspend process</span>
+    }
+}
+<span class="fn">signal</span>(semaphore *S) {
+    S->value++;
+    <span class="kw">if</span> (S->value <= <span class="nm">0</span>) {
+        remove process P from S->list;
+        <span class="fn">wakeup</span>(P);  <span class="cm">// move to ready queue</span>
+    }
+}
+
+<span class="cm">// ---- Mutex (binary semaphore) ----</span>
+semaphore mutex = <span class="nm">1</span>;
+<span class="kw">do</span> {
+    <span class="fn">wait</span>(mutex);
+    <span class="cm">/* critical section */</span>
+    <span class="fn">signal</span>(mutex);
+    <span class="cm">/* remainder */</span>
+} <span class="kw">while</span> (<span class="kw">TRUE</span>);
+
+<span class="cm">// ---- Process ordering (S2 after S1) ----</span>
+semaphore synch = <span class="nm">0</span>;
+<span class="cm">// Process 1:</span>  S1; <span class="fn">signal</span>(synch);
+<span class="cm">// Process 2:</span>  <span class="fn">wait</span>(synch); S2;</pre>
+            </div>
+            <div class="annotation">
+              <strong>Key trick for ordering:</strong> Initialize synch=0. P2 calls wait(synch) which blocks (0 is not > 0 in a counting sem it blocks immediately in no-busy-wait). P1 executes S1, then signals — wakes P2 — then P2 executes S2. S2 always runs after S1.
+            </div>
+          </div>
+          <div class="block">
+            <div class="block-label summary">Summary</div>
+            <div class="summary-grid">
+              <span class="pill purple">wait = P = proberen</span>
+              <span class="pill purple">signal = V = verhogen</span>
+              <span class="pill yellow">Binary = mutex lock</span>
+              <span class="pill green">Negative val = waiting count</span>
+              <span class="pill red">Busy wait = wastes CPU</span>
+              <span class="pill green">block/wakeup = efficient</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TOPIC 6: Deadlock & Starvation -->
+      <div class="topic-card" id="t6">
+        <div class="topic-header" onclick="toggleTopic('t6')">
+          <div class="topic-title">
+            <div class="topic-num" style="background:#ef4444">6</div>
+            <div>
+              <div class="topic-name">Deadlock & Starvation</div>
+              <div class="topic-sub">When synchronization goes wrong</div>
+            </div>
+          </div>
+          <div class="chevron">▼</div>
+        </div>
+        <div class="topic-body">
+          <div class="block">
+            <div class="block-label theory">Theory</div>
+            <div class="theory-text">
+              <strong>Deadlock:</strong> Two or more processes are <span class="highlight">waiting forever</span> for an event that can only be caused by one of the waiting processes. Nobody moves, nobody signals.<br><br>
+              <strong>Starvation:</strong> A process waits indefinitely because other processes keep getting preference. It's <em>not</em> deadlock — others are running, just not helping this process.<br><br>
+              <strong>Priority Inversion:</strong> A high-priority process is indirectly blocked by a low-priority one that holds a needed lock. A medium-priority process preempts the low-priority one, making the high-priority process wait even longer. Solution: <span class="green">priority-inheritance protocol</span> — temporarily boost the low-priority process's priority while it holds the lock.
+            </div>
+          </div>
+          <div class="block">
+            <div class="block-label code">Classic Deadlock Example</div>
+            <div class="code-wrap">
+              <div class="code-title-bar"><div class="dot r"></div><div class="dot y"></div><div class="dot g"></div> deadlock.c</div>
+<pre><span class="cm">// S and Q both initialized to 1</span>
+<span class="cm">// P0 and P1 run concurrently</span>
+
+<span class="cm">// P0:</span>         <span class="cm">// P1:</span>
+<span class="fn">wait</span>(S);        <span class="fn">wait</span>(Q);   <span class="cm">// both succeed</span>
+<span class="fn">wait</span>(Q);        <span class="fn">wait</span>(S);   <span class="cm">// BOTH BLOCK ← deadlock</span>
+
+<span class="cm">// P0 holds S, wants Q</span>
+<span class="cm">// P1 holds Q, wants S</span>
+<span class="cm">// Neither can proceed. Neither signals. Forever stuck.</span>
+
+signal(S);      signal(Q);  <span class="cm">// These lines NEVER execute</span>
+signal(Q);      signal(S);</pre>
+            </div>
+            <div class="annotation">
+              <strong>Rule to avoid:</strong> Always acquire locks in the SAME order in all processes. If P0 and P1 both do wait(S) then wait(Q), deadlock cannot occur — whoever gets S first will also get Q.
+            </div>
+          </div>
+          <div class="block">
+            <div class="block-label summary">Summary</div>
+            <div class="summary-grid">
+              <span class="pill red">Deadlock = circular wait forever</span>
+              <span class="pill yellow">Starvation = indefinite postponement</span>
+              <span class="pill purple">Priority Inversion = HP waits for LP</span>
+              <span class="pill green">Fix: consistent lock order</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TOPIC 7: Classical Problems -->
+      <div class="topic-card" id="t7">
+        <div class="topic-header" onclick="toggleTopic('t7')">
+          <div class="topic-title">
+            <div class="topic-num" style="background:#06b6d4">7</div>
+            <div>
+              <div class="topic-name">Classical Synchronization Problems</div>
+              <div class="topic-sub">Bounded Buffer · Readers-Writers · Dining Philosophers</div>
+            </div>
+          </div>
+          <div class="chevron">▼</div>
+        </div>
+        <div class="topic-body">
+          <div class="block">
+            <div class="block-label theory">Bounded Buffer Problem</div>
+            <div class="theory-text">
+              Producer adds items to a shared buffer of size N. Consumer removes items. Problems: producer shouldn't add to full buffer; consumer shouldn't remove from empty buffer; both can't access buffer simultaneously.<br><br>
+              <strong>3 semaphores:</strong> <span class="yellow">mutex=1</span> (for exclusive buffer access), <span class="yellow">empty=N</span> (tracks empty slots), <span class="yellow">full=0</span> (tracks full slots).
+            </div>
+          </div>
+          <div class="block">
+            <div class="block-label code">Bounded Buffer</div>
+            <div class="code-wrap">
+              <div class="code-title-bar"><div class="dot r"></div><div class="dot y"></div><div class="dot g"></div> bounded_buffer.c</div>
+<pre><span class="cm">// mutex=1, full=0, empty=N</span>
+
+<span class="cm">// PRODUCER:</span>
+<span class="kw">do</span> {
+    <span class="fn">wait</span>(empty);   <span class="cm">// wait for empty slot</span>
+    <span class="fn">wait</span>(mutex);   <span class="cm">// lock buffer</span>
+    <span class="cm">// add item to buffer</span>
+    <span class="fn">signal</span>(mutex); <span class="cm">// unlock</span>
+    <span class="fn">signal</span>(full);  <span class="cm">// one more full slot</span>
+} <span class="kw">while</span> (TRUE);
+
+<span class="cm">// CONSUMER:</span>
+<span class="kw">do</span> {
+    <span class="fn">wait</span>(full);    <span class="cm">// wait for full slot</span>
+    <span class="fn">wait</span>(mutex);   <span class="cm">// lock buffer</span>
+    <span class="cm">// remove item</span>
+    <span class="fn">signal</span>(mutex); <span class="cm">// unlock</span>
+    <span class="fn">signal</span>(empty); <span class="cm">// one more empty slot</span>
+} <span class="kw">while</span> (TRUE);</pre>
+            </div>
+            <div class="annotation"><strong>Order matters!</strong> Always wait(empty/full) BEFORE wait(mutex), never after. If you hold mutex and then block on empty/full, you'll deadlock.</div>
+          </div>
+          <div class="block">
+            <div class="block-label theory">Readers-Writers Problem</div>
+            <div class="theory-text">
+              Multiple readers can read simultaneously. A writer needs exclusive access.<br><br>
+              <strong>Shared vars:</strong> <span class="yellow">rw_mutex=1</span> (exclusive access for writers), <span class="yellow">mutex=1</span> (protect read_count), <span class="yellow">read_count=0</span>.<br><br>
+              <strong>Logic:</strong> First reader locks out writers (wait rw_mutex). Last reader lets writers in (signal rw_mutex). Writers just wait on rw_mutex.
+            </div>
+          </div>
+          <div class="block">
+            <div class="block-label code">Readers-Writers</div>
+            <div class="code-wrap">
+              <div class="code-title-bar"><div class="dot r"></div><div class="dot y"></div><div class="dot g"></div> readers_writers.c</div>
+<pre><span class="cm">// WRITER (simple):</span>
+<span class="kw">do</span> {
+    <span class="fn">wait</span>(rw_mutex);
+    <span class="cm">/* write */</span>
+    <span class="fn">signal</span>(rw_mutex);
+} <span class="kw">while</span>(<span class="kw">true</span>);
+
+<span class="cm">// READER:</span>
+<span class="kw">do</span> {
+    <span class="fn">wait</span>(mutex);
+    read_count++;
+    <span class="kw">if</span> (read_count == <span class="nm">1</span>)    <span class="cm">// first reader</span>
+        <span class="fn">wait</span>(rw_mutex);       <span class="cm">// lock out writers</span>
+    <span class="fn">signal</span>(mutex);
+
+    <span class="cm">/* read */</span>
+
+    <span class="fn">wait</span>(mutex);
+    read_count--;
+    <span class="kw">if</span> (read_count == <span class="nm">0</span>)    <span class="cm">// last reader</span>
+        <span class="fn">signal</span>(rw_mutex);     <span class="cm">// let writers in</span>
+    <span class="fn">signal</span>(mutex);
+} <span class="kw">while</span>(<span class="kw">true</span>);</pre>
+            </div>
+          </div>
+          <div class="block">
+            <div class="block-label theory">Dining Philosophers Problem</div>
+            <div class="theory-text">
+              5 philosophers, 5 forks (one between each pair). Need 2 forks to eat. Classic deadlock scenario: if all pick up LEFT fork simultaneously, all wait for RIGHT fork forever.<br><br>
+              <strong>Solutions:</strong> Allow max 4 philosophers at table simultaneously, OR only pick up both forks together (not one by one), OR asymmetric — odd philosophers pick left-then-right, even pick right-then-left.
+            </div>
+          </div>
+          <div class="block">
+            <div class="block-label code">Dining Philosophers (naive — shows deadlock risk)</div>
+            <div class="code-wrap">
+              <div class="code-title-bar"><div class="dot r"></div><div class="dot y"></div><div class="dot g"></div> dining.c</div>
+<pre><span class="cm">// fork[5] semaphores, all = 1</span>
+
+<span class="cm">// Process Pi — NAIVE (can deadlock!)</span>
+<span class="fn">wait</span>(fork[i]);           <span class="cm">// pick left fork</span>
+<span class="fn">wait</span>(fork[(i+<span class="nm">1</span>) % <span class="nm">5</span>]);  <span class="cm">// pick right fork</span>
+<span class="cm">/* eat */</span>
+<span class="fn">signal</span>(fork[(i+<span class="nm">1</span>) % <span class="nm">5</span>]);
+<span class="fn">signal</span>(fork[i]);
+
+<span class="cm">// DEADLOCK: all 5 pick left fork → all wait for right</span>
+
+<span class="cm">// SAFE: Asymmetric solution</span>
+<span class="kw">if</span> (i % <span class="nm">2</span> == <span class="nm">0</span>) {         <span class="cm">// even philosopher</span>
+    <span class="fn">wait</span>(fork[i]);
+    <span class="fn">wait</span>(fork[(i+<span class="nm">1</span>) % <span class="nm">5</span>]);
+} <span class="kw">else</span> {                    <span class="cm">// odd philosopher</span>
+    <span class="fn">wait</span>(fork[(i+<span class="nm">1</span>) % <span class="nm">5</span>]);
+    <span class="fn">wait</span>(fork[i]);
+}
+<span class="cm">/* eat */</span>
+<span class="fn">signal</span>(fork[i]);
+<span class="fn">signal</span>(fork[(i+<span class="nm">1</span>) % <span class="nm">5</span>]);</pre>
+            </div>
+          </div>
+          <div class="block">
+            <div class="block-label summary">Summary</div>
+            <div class="summary-grid">
+              <span class="pill purple">BB: mutex + full + empty</span>
+              <span class="pill purple">RW: first/last reader logic</span>
+              <span class="pill red">DP naive: deadlocks</span>
+              <span class="pill green">DP fix: asymmetric / max 4</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TOPIC 8: Monitors -->
+      <div class="topic-card" id="t8">
+        <div class="topic-header" onclick="toggleTopic('t8')">
+          <div class="topic-title">
+            <div class="topic-num" style="background:#ec4899">8</div>
+            <div>
+              <div class="topic-name">Monitors</div>
+              <div class="topic-sub">High-level sync construct with condition variables</div>
+            </div>
+          </div>
+          <div class="chevron">▼</div>
+        </div>
+        <div class="topic-body">
+          <div class="block">
+            <div class="block-label theory">Theory</div>
+            <div class="theory-text">
+              A <strong>Monitor</strong> is a high-level language construct — a module that bundles shared data + procedures + built-in mutual exclusion. Only ONE process can be active inside the monitor at a time. You don't write lock/unlock code — the language handles it.<br><br>
+              Found in: Concurrent Pascal, Java (synchronized methods).<br><br>
+              <strong>Condition Variables:</strong> <code>condition x</code> — used to make a process wait inside the monitor for some condition. Two operations only:<br>
+              — <code>x.wait()</code>: Process suspends and releases the monitor. Goes into x's queue.<br>
+              — <code>x.signal()</code>: Wakes up exactly one process waiting on x. If no one waiting, has NO effect (unlike semaphore signal which increments).<br><br>
+              <span class="highlight">Key difference from semaphore:</span> signal() on a semaphore is remembered (increments value). signal() on a condition variable is <strong>lost</strong> if no one is waiting.
+            </div>
+          </div>
+          <div class="block">
+            <div class="block-label code">Monitor Structure</div>
+            <div class="code-wrap">
+              <div class="code-title-bar"><div class="dot r"></div><div class="dot y"></div><div class="dot g"></div> monitor.c</div>
+<pre><span class="kw">monitor</span> MonitorName {
+    <span class="cm">// shared data — only accessible inside</span>
+    <span class="kw">int</span> shared_var;
+    <span class="kw">condition</span> x, y;  <span class="cm">// condition variables</span>
+
+    <span class="fn">procedure</span> doSomething() {
+        <span class="cm">// only 1 process runs here at a time</span>
+        <span class="kw">if</span> (some_condition_not_met)
+            x.<span class="fn">wait</span>();    <span class="cm">// suspend, release monitor</span>
+        <span class="cm">// do work</span>
+        x.<span class="fn">signal</span>();     <span class="cm">// wake one waiter (if any)</span>
+    }
+
+    <span class="cm">// initialization</span>
+    shared_var = <span class="nm">0</span>;
+}
+
+<span class="cm">// Process just calls:</span>
+MonitorName.<span class="fn">doSomething</span>();
+<span class="cm">// No explicit lock/unlock needed!</span></pre>
+            </div>
+            <div class="annotation">
+              <strong>Semaphore vs Monitor:</strong> Semaphores are low-level, error-prone (wrong order of wait/signal causes bugs). Monitors are high-level — mutual exclusion is AUTOMATIC. Condition variables provide flexible waiting inside the monitor.
+            </div>
+          </div>
+          <div class="block">
+            <div class="block-label summary">Summary</div>
+            <div class="summary-grid">
+              <span class="pill green">ME is automatic in monitors</span>
+              <span class="pill purple">x.wait() = suspend + release</span>
+              <span class="pill purple">x.signal() = wake one waiter</span>
+              <span class="pill red">signal() lost if no one waiting</span>
+              <span class="pill yellow">Java: synchronized keyword</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- end topic-grid -->
+  </div>
+
+  <!-- ======= QUESTIONS SECTION ======= -->
+  <div class="section" id="questions">
+
+    <div style="margin-bottom:20px">
+      <div style="font-size:18px; font-weight:800; margin-bottom:4px">Hard Questions + Solutions</div>
+      <div style="font-size:12px; color:var(--muted)">Exam-style questions with full solutions + one practice question per topic</div>
+    </div>
+
+    <!-- Q1 -->
+    <div class="q-card">
+      <div class="q-header">
+        <span class="q-badge solved">SOLVED</span>
+        <div class="q-text"><strong>Q1.</strong> Consider Peterson's solution for processes P0 and P1. Initially flag[0]=flag[1]=false, turn=0. P0 executes: sets flag[0]=true, turn=1, then is preempted. P1 executes: sets flag[1]=true, turn=0, then checks while condition. Does P1 enter the critical section? Does this satisfy mutual exclusion? Prove your answer.</div>
+      </div>
+      <button class="reveal-btn" onclick="toggleAnswer(this)">▶ SHOW SOLUTION</button>
+      <div class="answer-block">
+        <div class="answer-label">✦ Solution</div>
+        <div class="theory-text">
+          <strong>Step-by-step trace:</strong><br>
+          1. P0: flag[0]=true, turn=1 → preempted<br>
+          2. P1: flag[1]=true, turn=0<br>
+          3. P1 checks: <code>while(flag[0] && turn==0)</code><br>
+          &nbsp;&nbsp;&nbsp;→ flag[0]=true ✓ AND turn=0 ✓ → condition is TRUE → P1 <span class="highlight">WAITS</span><br>
+          4. P0 resumes, checks: <code>while(flag[1] && turn==1)</code><br>
+          &nbsp;&nbsp;&nbsp;→ flag[1]=true ✓ BUT turn=0 (not 1) ✗ → condition is FALSE → P0 <span class="green">ENTERS CS</span><br><br>
+          <strong>Answer:</strong> P1 does NOT enter CS yet. P0 enters first. <strong>Mutual exclusion is satisfied.</strong><br><br>
+          <strong>Why?</strong> The key is that turn was last written by P1 (set to 0). Whoever writes turn LAST gets blocked. P1 wrote turn=0, so P1's while loop sees turn==0 (its own blocking condition) and waits. P0's while loop checks turn==1 — but turn is 0, so P0 proceeds. This is the elegance of Peterson's — the "polite" act of setting turn=j (yield to the other) is what makes it work.
+        </div>
+      </div>
+    </div>
+
+    <!-- Q1 Practice -->
+    <div class="q-card">
+      <div class="q-header">
+        <span class="q-badge practice">PRACTICE</span>
+        <div class="q-text"><strong>P1.</strong> In Peterson's solution, what happens if both processes execute flag[i]=true and turn=j at exactly the same time (on a multi-core system) before either checks the while condition? Which one enters the CS? Does the solution still work?</div>
+      </div>
+      <button class="reveal-btn" onclick="toggleAnswer(this)">▶ SHOW HINT</button>
+      <div class="answer-block">
+        <div class="answer-label">✦ Hint</div>
+        <div class="theory-text">Both set flag=true. Both try to set turn — one write will overwrite the other. The final value of turn depends on which write happened last. The process whose write happened last will see turn == j (its own blocking value) and wait. The other enters. It still works — the hardware guarantees turn ends up as one value, and that value determines who waits.</div>
+      </div>
+    </div>
+
+    <!-- Q2 -->
+    <div class="q-card">
+      <div class="q-header">
+        <span class="q-badge solved">SOLVED</span>
+        <div class="q-text"><strong>Q2.</strong> A semaphore S is initialized to 2. Three processes P1, P2, P3 each call wait(S) one after another, then P1 calls signal(S). What is the value of S after each operation? Which processes are blocked?</div>
+      </div>
+      <button class="reveal-btn" onclick="toggleAnswer(this)">▶ SHOW SOLUTION</button>
+      <div class="answer-block">
+        <div class="answer-label">✦ Solution</div>
+        <div class="theory-text">
+          Using the no-busy-wait implementation (S-- happens before check):<br><br>
+          <strong>P1 calls wait(S):</strong> S = 2-1 = <span class="green">1</span>. 1 ≥ 0, P1 continues. P1 not blocked.<br>
+          <strong>P2 calls wait(S):</strong> S = 1-1 = <span class="green">0</span>. 0 ≥ 0, P2 continues. P2 not blocked.<br>
+          <strong>P3 calls wait(S):</strong> S = 0-1 = <span class="highlight">-1</span>. -1 < 0, P3 is blocked. Added to queue.<br>
+          <strong>P1 calls signal(S):</strong> S = -1+1 = <span class="green">0</span>. 0 ≤ 0, so wake one process from queue → <span class="green">P3 is unblocked</span>.<br><br>
+          <strong>Final state:</strong> S=0, all processes running.<br><br>
+          <strong>Key rule:</strong> Negative value of S = number of blocked processes. |S| = queue length.
+        </div>
+      </div>
+    </div>
+
+    <!-- Q2 Practice -->
+    <div class="q-card">
+      <div class="q-header">
+        <span class="q-badge practice">PRACTICE</span>
+        <div class="q-text"><strong>P2.</strong> Semaphore mutex=1, synch=0. Two processes run concurrently: P1 does wait(mutex), some work, signal(synch), signal(mutex). P2 does wait(synch), wait(mutex), some work, signal(mutex). Is there a deadlock risk? In what order do they execute their "some work"?</div>
+      </div>
+      <button class="reveal-btn" onclick="toggleAnswer(this)">▶ SHOW HINT</button>
+      <div class="answer-block">
+        <div class="answer-label">✦ Hint</div>
+        <div class="theory-text">No deadlock. P2 blocks on wait(synch) until P1 signals it. So P1's work always happens first. After P1 signals synch AND signals mutex, P2 can acquire mutex and do its work. This is a sequencing pattern — use synch=0 to enforce order. P1 work → P2 work, always.</div>
+      </div>
+    </div>
+
+    <!-- Q3 -->
+    <div class="q-card">
+      <div class="q-header">
+        <span class="q-badge solved">SOLVED</span>
+        <div class="q-text"><strong>Q3.</strong> In the Bounded Buffer problem, a student writes the producer as: wait(mutex) then wait(empty) then add item then signal(mutex) then signal(full). What is wrong with this? What problem does it cause?</div>
+      </div>
+      <button class="reveal-btn" onclick="toggleAnswer(this)">▶ SHOW SOLUTION</button>
+      <div class="answer-block">
+        <div class="answer-label">✦ Solution</div>
+        <div class="theory-text">
+          <strong>This causes DEADLOCK.</strong><br><br>
+          <strong>Scenario:</strong><br>
+          1. Buffer is FULL (empty=0).<br>
+          2. Producer calls wait(mutex) → succeeds, gets lock, mutex=0<br>
+          3. Producer calls wait(empty) → empty=0, so producer BLOCKS here while holding mutex<br>
+          4. Consumer wants to consume: calls wait(full) → succeeds<br>
+          5. Consumer calls wait(mutex) → mutex=0 → CONSUMER BLOCKS<br>
+          6. Now: Producer holds mutex, waiting for empty. Consumer waiting for mutex. Neither can proceed. <span class="highlight">DEADLOCK.</span><br><br>
+          <strong>Correct order:</strong> Always wait(empty) BEFORE wait(mutex). Never hold mutex while waiting for a resource semaphore. Rule: acquire resource semaphore first, then acquire mutex.
+        </div>
+      </div>
+    </div>
+
+    <!-- Q3 Practice -->
+    <div class="q-card">
+      <div class="q-header">
+        <span class="q-badge practice">PRACTICE</span>
+        <div class="q-text"><strong>P3.</strong> In the Readers-Writers problem, can writers starve? If yes, explain why and how would you modify the solution to prevent writer starvation?</div>
+      </div>
+      <button class="reveal-btn" onclick="toggleAnswer(this)">▶ SHOW HINT</button>
+      <div class="answer-block">
+        <div class="answer-label">✦ Hint</div>
+        <div class="theory-text">Yes, writers can starve in the first version. If readers keep arriving one by one, read_count never hits 0, rw_mutex is never signaled, and the writer waits forever. Fix: Add a semaphore "queue" that writers can lock to stop new readers from entering. When a writer is waiting, new readers must wait too — only the current batch finishes, then writer gets in.</div>
+      </div>
+    </div>
+
+    <!-- Q4 -->
+    <div class="q-card">
+      <div class="q-header">
+        <span class="q-badge solved">SOLVED</span>
+        <div class="q-text"><strong>Q4.</strong> Why does test_and_set guarantee mutual exclusion but NOT bounded waiting? Give an example where a process waits indefinitely despite using test_and_set locking.</div>
+      </div>
+      <button class="reveal-btn" onclick="toggleAnswer(this)">▶ SHOW SOLUTION</button>
+      <div class="answer-block">
+        <div class="answer-label">✦ Solution</div>
+        <div class="theory-text">
+          <strong>Why ME is guaranteed:</strong> test_and_set atomically sets lock=1 and returns old value. If lock was 0, exactly ONE caller gets 0 back and enters CS. All others see lock=1 immediately after and spin. No two processes can simultaneously see lock=0.<br><br>
+          <strong>Why BW is NOT guaranteed:</strong> When lock becomes 0 (CS process exits), ANY of the spinning processes might call test_and_set next. There's no ordering or fairness. The same process could win repeatedly by luck.<br><br>
+          <strong>Example:</strong> P1, P2, P3 all spinning on lock. P0 releases lock. Hardware might always pick P1 to read lock=0 first (due to cache proximity, bus arbitration, etc.). P2 and P3 could spin literally forever. There is no queue, no turn order — just whoever happens to test first.
+        </div>
+      </div>
+    </div>
+
+    <!-- Q4 Practice -->
+    <div class="q-card">
+      <div class="q-header">
+        <span class="q-badge practice">PRACTICE</span>
+        <div class="q-text"><strong>P4.</strong> The bounded-waiting test_and_set solution uses a waiting[] array and scans for the next waiting process in circular order. Prove that any process waits at most n-1 turns before entering the critical section (where n = number of processes).</div>
+      </div>
+      <button class="reveal-btn" onclick="toggleAnswer(this)">▶ SHOW HINT</button>
+      <div class="answer-block">
+        <div class="answer-label">✦ Hint</div>
+        <div class="theory-text">When a process exits CS, it scans j = (i+1)%n, (i+2)%n ... in order. It picks the first process with waiting[j]=true. In the worst case, all n-1 other processes enter CS before Pi (each one is picked by its predecessor). After n-1 entries, the scan must reach Pi. So the bound is n-1.</div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ======= QUICK REF SECTION ======= -->
+  <div class="section" id="quickref">
+
+    <div style="margin-bottom:20px">
+      <div style="font-size:18px; font-weight:800; margin-bottom:4px">Quick Reference</div>
+      <div style="font-size:12px; color:var(--muted)">Everything you need in one glance for the exam</div>
+    </div>
+
+    <div class="ref-grid">
+
+      <div class="ref-card">
+        <div class="ref-title">3 CS Requirements</div>
+        <div class="ref-row"><span class="ref-key">Mutual Exclusion</span><span class="ref-val">Only 1 in CS</span></div>
+        <div class="ref-row"><span class="ref-key">Progress</span><span class="ref-val">No unnecessary delay</span></div>
+        <div class="ref-row"><span class="ref-key">Bounded Waiting</span><span class="ref-val">No starvation</span></div>
+      </div>
+
+      <div class="ref-card">
+        <div class="ref-title">Dekker Versions</div>
+        <div class="ref-row"><span class="ref-key">V1 (turn)</span><span class="ref-val no">Fails Progress</span></div>
+        <div class="ref-row"><span class="ref-key">V2 (check-set)</span><span class="ref-val no">Fails ME</span></div>
+        <div class="ref-row"><span class="ref-key">V3 (set-check)</span><span class="ref-val no">Deadlock</span></div>
+        <div class="ref-row"><span class="ref-key">V4 (backoff)</span><span class="ref-val no">Livelock</span></div>
+        <div class="ref-row"><span class="ref-key">Final (flag+turn)</span><span class="ref-val yes">All 3 ✓</span></div>
+      </div>
+
+      <div class="ref-card">
+        <div class="ref-title">Hardware Solutions</div>
+        <div class="ref-row"><span class="ref-key">Disable Interrupts</span><span class="ref-val no">Fails multicore</span></div>
+        <div class="ref-row"><span class="ref-key">test_and_set</span><span class="ref-val">ME ✓, BW ✗</span></div>
+        <div class="ref-row"><span class="ref-key">compare_and_swap</span><span class="ref-val">ME ✓, BW ✗</span></div>
+        <div class="ref-row"><span class="ref-key">BW test_and_set</span><span class="ref-val yes">All 3 ✓</span></div>
+      </div>
+
+      <div class="ref-card">
+        <div class="ref-title">Semaphore Init Values</div>
+        <div class="ref-row"><span class="ref-key">Mutex lock</span><span class="ref-val">1</span></div>
+        <div class="ref-row"><span class="ref-key">BB: mutex</span><span class="ref-val">1</span></div>
+        <div class="ref-row"><span class="ref-key">BB: full</span><span class="ref-val">0</span></div>
+        <div class="ref-row"><span class="ref-key">BB: empty</span><span class="ref-val">N</span></div>
+        <div class="ref-row"><span class="ref-key">RW: mutex</span><span class="ref-val">1</span></div>
+        <div class="ref-row"><span class="ref-key">RW: rw_mutex</span><span class="ref-val">1</span></div>
+        <div class="ref-row"><span class="ref-key">Ordering synch</span><span class="ref-val">0</span></div>
+      </div>
+
+      <div class="ref-card">
+        <div class="ref-title">Semaphore vs Monitor</div>
+        <div class="ref-row"><span class="ref-key">ME in semaphore</span><span class="ref-val">Manual</span></div>
+        <div class="ref-row"><span class="ref-key">ME in monitor</span><span class="ref-val yes">Automatic</span></div>
+        <div class="ref-row"><span class="ref-key">signal() sem</span><span class="ref-val">Increments S</span></div>
+        <div class="ref-row"><span class="ref-key">x.signal() mon</span><span class="ref-val">Lost if no waiter</span></div>
+        <div class="ref-row"><span class="ref-key">Negative S value</span><span class="ref-val">= waiting count</span></div>
+      </div>
+
+      <div class="ref-card">
+        <div class="ref-title">Classic Problems</div>
+        <div class="ref-row"><span class="ref-key">Bounded Buffer</span><span class="ref-val">mutex+full+empty</span></div>
+        <div class="ref-row"><span class="ref-key">Readers-Writers</span><span class="ref-val">read_count trick</span></div>
+        <div class="ref-row"><span class="ref-key">Dining Phil</span><span class="ref-val">Asymmetric / max4</span></div>
+        <div class="ref-row"><span class="ref-key">DP naive bug</span><span class="ref-val no">All pick left → DL</span></div>
+      </div>
+
+    </div>
+
+    <div style="margin-top:24px; background:var(--card); border:1px solid var(--border); border-radius:16px; overflow:hidden;">
+      <div style="padding:16px 20px; border-bottom:1px solid var(--border);">
+        <div style="font-size:12px; font-weight:800; letter-spacing:1px; color:var(--accent2); text-transform:uppercase;">⚠ Common Exam Traps</div>
+      </div>
+      <table class="comp-table">
+        <tr><th>Trap</th><th>What Actually Happens</th></tr>
+        <tr><td>wait(mutex) before wait(empty) in BB producer</td><td>DEADLOCK — holds lock while blocking on resource</td></tr>
+        <tr><td>signal() on condition var when no one waiting</td><td>Signal is LOST — not remembered unlike semaphore</td></tr>
+        <tr><td>All philosophers pick left fork simultaneously</td><td>DEADLOCK — circular wait</td></tr>
+        <tr><td>Disabling interrupts on multi-core</td><td>Other CPUs still run — race condition still possible</td></tr>
+        <tr><td>test_and_set guarantees bounded waiting</td><td>FALSE — it only guarantees ME</td></tr>
+        <tr><td>Negative semaphore value is a bug</td><td>FALSE — in no-busy-wait impl, negative = waiting count</td></tr>
+        <tr><td>P0 does wait(S) then wait(Q), P1 does wait(Q) then wait(S)</td><td>DEADLOCK — never acquire locks in different order</td></tr>
+      </table>
+    </div>
+
+  </div>
+
+</div>
+
+<button class="scroll-top" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑</button>
+
+<script>
+function showSection(name) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById(name).classList.add('active');
+  event.target.classList.add('active');
+}
+
+function toggleTopic(id) {
+  const card = document.getElementById(id);
+  card.classList.toggle('open');
+}
+
+function toggleAnswer(btn) {
+  const block = btn.nextElementSibling;
+  block.classList.toggle('visible');
+  btn.textContent = block.classList.contains('visible') ? '▼ HIDE SOLUTION' : '▶ SHOW SOLUTION';
+}
+</script>
+</body>
+</html>
